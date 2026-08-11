@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel Operacional — SSP-BA</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Ícones Lucide -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Biblioteca para os Gráficos -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <!-- Notificação (Toast) -->
+  <div id="toast" class="toast"></div>
+
+  <div class="app">
+    <!-- Barra Lateral (Sidebar) -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">
+          <i data-lucide="shield-check" style="color: #fff; width: 24px; height: 24px;"></i>
+        </div>
+        <div><strong>NMP</strong><span>STELECOM</span></div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="dashboard"><i data-lucide="layout-dashboard"></i>Dashboard</button>
+        <button class="nav-item" data-view="processos"><i data-lucide="clipboard-list"></i>Processos</button>
+        <button class="nav-item" data-view="materiais"><i data-lucide="package"></i>Materiais</button>
+        <button class="nav-item" data-view="entregas"><i data-lucide="truck"></i>Entregas</button>
+        <button class="nav-item" data-view="analises"><i data-lucide="pie-chart"></i>Análises</button>
+        <button class="nav-item" data-view="informacoes"><i data-lucide="info"></i>Informações</button>
+        <button class="nav-item" data-view="historico"><i data-lucide="history"></i>Histórico</button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <button class="nav-item" data-view="configuracoes"><i data-lucide="settings"></i>Configurações</button>
+        <div class="session-box">
+          <div class="avatar" id="avatarLetter">NMP</div>
+          <div class="session-copy">
+            <strong id="sessionName">Visitante</strong>
+            <span id="sessionStatus">Consulta Pública</span>
+          </div>
+          <button id="loginBtn" class="icon-btn" title="Entrar"><i data-lucide="log-in"></i></button>
+          <button id="logoutBtn" class="icon-btn hidden" title="Sair"><i data-lucide="log-out"></i></button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Área Principal -->
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu">☰</button>
+        <div>
+          <p class="eyebrow">Sistema de Monitoramento de Material e Patrimônio</p>
+          <h1 id="pageTitle">Dashboard</h1>
+        </div>
+        <div class="top-actions">
+          <span class="live"><i></i> Atualização automática</span>
+          <span id="lastUpdate">agora</span>
+          <button class="login-top" id="loginTop">Entrar</button>
+        </div>
+      </header>
+
+      <!-- Conteúdo Dinâmico -->
+      <section id="content" class="content"></section>
+    </main>
+  </div>
+
+  <!-- Janela Modal -->
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal" id="modal"></div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
