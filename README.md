@@ -17,7 +17,8 @@ Projeto front-end completo em HTML, CSS e JavaScript puro.
 - CRUD de processos, materiais e informações
 - Regras automáticas para "Chega hoje", "Atrasado", "Previsto" e "Recebido"
 - Filtros e pesquisa
-- Persistência local com localStorage
+- Persistência em banco SQLite
+- Autenticação real no backend com sessão expirada automaticamente
 - Layout responsivo
 - Modal de edição
 - Toasts e confirmações
@@ -27,11 +28,15 @@ Projeto front-end completo em HTML, CSS e JavaScript puro.
 Usuário: `admin`
 Senha: `admin123`
 
-> Esta autenticação é apenas para demonstração front-end. Para produção, implemente autenticação real no backend e banco de dados.
+> O usuário inicial é criado automaticamente no SQLite na primeira execução. Altere a senha e as credenciais antes de publicar em produção.
 
 ## Como executar
 
-Abra `index.html` no navegador.
+1. Instale as dependências com `npm install`.
+2. Inicie a aplicação com `npm start`.
+3. Acesse `http://localhost:3000`.
+
+O usuário inicial é `admin` e a senha é `admin123`. O login é validado pelo backend; sem sessão, o sistema permanece em modo de consulta e bloqueia adicionar, alterar e excluir.
 
 Para gráficos, o projeto utiliza Chart.js via CDN, portanto o navegador precisa de acesso à internet para carregar a biblioteca.
 
@@ -40,3 +45,6 @@ Para gráficos, o projeto utiliza Chart.js via CDN, portanto o navegador precisa
 - `index.html`
 - `style.css`
 - `app.js`
+- `server.js`
+- `database.js`
+- `database.sqlite` (criado automaticamente)
