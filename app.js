@@ -612,12 +612,15 @@ document
 document.getElementById("mobileMenu").onclick = () =>
   document.getElementById("sidebar").classList.toggle("open");
 document.getElementById("loginBtn").onclick = openLogin;
-document.getElementById("loginTop").onclick = state.logged
-  ? () => {
-      state.logged = false;
-      render();
-    }
-  : openLogin;
+document.getElementById("loginTop").onclick = () => {
+  if (state.logged) {
+    state.logged = false;
+    toastMsg("Sessão encerrada.");
+    render();
+  } else {
+    openLogin();
+  }
+};
 document.getElementById("logoutBtn").onclick = () => {
   state.logged = false;
   toastMsg("Sessão encerrada.");
