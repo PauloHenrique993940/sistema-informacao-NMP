@@ -548,7 +548,7 @@ function Dashboard({
         <div className="panel accent">
           <span className="kicker">STATUS DO SISTEMA</span>
           <h3>Dados persistidos</h3>
-          <p>Os registros são armazenados no SQLite pelo servidor Next.js.</p>
+          <p>Os registros são armazenados em PostgreSQL com conexão segura.</p>
           <strong>
             {data.processes.length + data.materials.length + data.infos.length}{" "}
             registros ativos

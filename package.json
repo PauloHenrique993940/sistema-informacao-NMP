@@ -9,11 +9,13 @@
     "build": "node -e \"const fs=require('fs'); const path=require('path'); const dir=path.join(process.cwd(), '.next'); if (fs.existsSync(dir)) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (error) { if (error.code !== 'EPERM') throw error; const files=fs.readdirSync(dir); for (const file of files) { const full=path.join(dir, file); try { fs.rmSync(full, { recursive: true, force: true }); } catch (e) { if (e.code !== 'EPERM') throw e; } } } }\" && next build"
   },
   "dependencies": {
+    "@neon/config": "^1.1.0",
+    "@neon/env": "^1.1.6",
+    "@neondatabase/serverless": "^1.1.0",
     "lucide-react": "^1.37.0",
     "next": "^14.2.30",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "recharts": "^3.10.1",
-    "sqlite3": "^5.1.6"
+    "recharts": "^3.10.1"
   }
 }
