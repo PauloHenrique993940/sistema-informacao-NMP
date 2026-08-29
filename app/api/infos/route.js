@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { authenticate } from '../../../lib/auth';
+import { authenticate, recordHistory } from '../../../lib/auth';
 import { all, run } from '../../../lib/db';
 
 export const dynamic = 'force-dynamic';
@@ -12,6 +12,8 @@ export async function GET() {
 }
 
 export async function POST(request) {
+  const user = await authenticate(request);
+  if (!user) return NextResponse.json({ error: 'Autenticação necessária.' }, { status: 401 });
   const body = await request.json();
   const allowedFields = fields.filter((field) => body[field] !== undefined);
   const values = allowedFields.map((field) => body[field]);
@@ -21,5 +23,6 @@ export async function POST(request) {
     values,
   );
 
+  await recordHistory(user, 'Criação', `Informação ${body.title || result.id} criada.`);
   return NextResponse.json({ id: result.id }, { status: 201 });
 }

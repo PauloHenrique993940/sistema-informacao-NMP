@@ -2,11 +2,20 @@ const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const crypto = require('crypto');
 
-const dbPath = path.resolve(__dirname, 'database.sqlite');
-const db = new sqlite3.Database(dbPath);
-db.configure('busyTimeout', 10000);
+const dbPath = path.resolve(process.cwd(), 'database.sqlite');
+const databaseState = globalThis;
+const db = databaseState.sistemaMonitoramentoDb || new sqlite3.Database(dbPath);
 
-if (process.env.NEXT_PHASE !== 'phase-production-build') {
+if (!databaseState.sistemaMonitoramentoDb) {
+  db.configure('busyTimeout', 10000);
+  databaseState.sistemaMonitoramentoDb = db;
+}
+
+if (
+  process.env.NEXT_PHASE !== 'phase-production-build' &&
+  !databaseState.sistemaMonitoramentoSchemaReady
+) {
+  databaseState.sistemaMonitoramentoSchemaReady = true;
   db.serialize(() => {
   // Tabela de Processos
   db.run(`CREATE TABLE IF NOT EXISTS processes (
@@ -75,8 +84,6 @@ if (process.env.NEXT_PHASE !== 'phase-production-build') {
     `INSERT OR IGNORE INTO users (username, password_hash, name, role) VALUES (?, ?, ?, ?)`,
     ['admin', passwordHash, 'Administrador', 'admin'],
   );
-
-    console.log('Banco de dados SQLite inicializado.');
   });
 }
 

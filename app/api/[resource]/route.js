@@ -8,6 +8,7 @@ const config = {
   processes: { table: 'processes', fields: ['id','name','title','responsible','startDate','deadline','status','priority','notes'], key: 'id' },
   materials: { table: 'materials', fields: ['code','name','process','qty','supplier','date','received','receivedDate','notes'], key: 'id' },
   infos: { table: 'infos', fields: ['title','category','priority','text','date'], key: 'id' },
+  history: { table: 'history', fields: ['date','user','action','detail'], key: 'id' },
 };
 
 export async function GET(request, { params }) {

@@ -1,12 +1,37 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import {
+  Bar,
+  BarChart,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  Bell,
+  ClipboardList,
+  History,
+  LayoutDashboard,
+  LogIn,
+  LogOut,
+  Package,
+  RefreshCw,
+  Truck,
+} from "lucide-react";
 
 const empty = { processes: [], materials: [], infos: [], history: [] };
 const labels = {
   processes: "Processos",
   materials: "Materiais",
+  deliveries: "Materiais entregues",
   infos: "Informações",
+  history: "Histórico",
 };
 const fields = {
   processes: [
@@ -26,32 +51,86 @@ const fields = {
     ["qty", "Quantidade"],
     ["supplier", "Fornecedor"],
     ["date", "Data prevista"],
+    ["notes", "Observações"],
   ],
   infos: [
     ["title", "Título"],
     ["category", "Categoria"],
     ["priority", "Prioridade"],
     ["text", "Conteúdo"],
+    ["date", "Data"],
+  ],
+  history: [
+    ["date", "Data"],
+    ["user", "Usuário"],
+    ["action", "Ação"],
+    ["detail", "Detalhes"],
   ],
 };
+
+const chartColors = ["#1f6feb", "#e5a93b", "#38a169", "#d94b4b", "#8064d8"];
+const visitorViews = [
+  "dashboard",
+  "processes",
+  "materials",
+  "deliveries",
+  "infos",
+  "history",
+];
+const navigationItems = [
+  ["dashboard", "Dashboard", LayoutDashboard],
+  ["processes", "Processos", ClipboardList],
+  ["materials", "Materiais", Package],
+  ["deliveries", "Materiais entregues", Truck],
+  ["infos", "Informações", Bell],
+  ["history", "Histórico", History],
+];
+const processOptions = {
+  status: ["Pendente", "Em andamento", "Em análise", "Atrasado", "Concluído"],
+  priority: ["Baixa", "Média", "Alta"],
+};
+const infoOptions = {
+  category: ["Administrativo", "Compras", "Entrega", "Operacional", "Processos"],
+  priority: ["Baixa", "Média", "Alta"],
+};
+
+function getSessionToken() {
+  if (typeof window === "undefined") return null;
+  return (
+    window.localStorage.getItem("sessionToken") ||
+    window.sessionStorage.getItem("sessionToken")
+  );
+}
 
 export default function Home() {
   const [data, setData] = useState(empty);
   const [view, setView] = useState("dashboard");
-  const [user, setUser] = useState({ name: "Administrador", role: "admin" });
+  const [user, setUser] = useState(null);
   const [loginOpen, setLoginOpen] = useState(false);
   const [form, setForm] = useState(null);
   const [notice, setNotice] = useState("");
+  const [lastUpdated, setLastUpdated] = useState(null);
 
   async function refresh() {
     const response = await fetch("/api/all", { credentials: "include" });
-    if (response.ok) setData(await response.json());
+    if (response.ok) {
+      setData(await response.json());
+      setLastUpdated(new Date());
+    }
+  }
+  async function refreshDashboard() {
+    await refresh();
+    setNotice("Painel atualizado.");
   }
   useEffect(() => {
     refresh();
-    fetch("/api/auth/me", { credentials: "include" })
+    const sessionToken = getSessionToken();
+    fetch("/api/auth/me", {
+      credentials: "include",
+      headers: sessionToken ? { "x-session-token": sessionToken } : {},
+    })
       .then((response) => (response.ok ? response.json() : null))
-      .then((result) => setUser(result?.user || { name: "Administrador", role: "admin" }));
+      .then((result) => setUser(result?.user || null));
   }, []);
   useEffect(() => {
     if (notice) {
@@ -59,6 +138,19 @@ export default function Home() {
       return () => clearTimeout(timer);
     }
   }, [notice]);
+  useEffect(() => {
+    if (user) return undefined;
+
+    const rotation = window.setInterval(() => {
+      setView((currentView) => {
+        const currentIndex = visitorViews.indexOf(currentView);
+        return visitorViews[(currentIndex + 1) % visitorViews.length];
+      });
+      refresh();
+    }, 8000);
+
+    return () => window.clearInterval(rotation);
+  }, [user]);
 
   const metrics = useMemo(
     () => ({
@@ -76,7 +168,7 @@ export default function Home() {
   );
 
   async function request(url, options = {}) {
-    const sessionToken = typeof window !== "undefined" ? window.sessionStorage.getItem("sessionToken") : null;
+    const sessionToken = getSessionToken();
     const response = await fetch(url, {
       ...options,
       credentials: "include",
@@ -87,6 +179,13 @@ export default function Home() {
       },
     });
     const result = await response.json().catch(() => ({}));
+    if (response.status === 401 && typeof window !== "undefined") {
+      window.localStorage.removeItem("sessionToken");
+      window.sessionStorage.removeItem("sessionToken");
+      setUser(null);
+      setForm(null);
+      setLoginOpen(true);
+    }
     if (!response.ok)
       throw new Error(result.error || "Não foi possível concluir a operação.");
     return result;
@@ -102,7 +201,8 @@ export default function Home() {
         }),
       });
       if (typeof window !== "undefined") {
-        window.sessionStorage.setItem("sessionToken", result.sessionToken || "");
+        window.localStorage.setItem("sessionToken", result.sessionToken || "");
+        window.sessionStorage.removeItem("sessionToken");
       }
       setUser(result.user || { name: "Administrador", role: "admin" });
       setLoginOpen(false);
@@ -115,9 +215,10 @@ export default function Home() {
   async function logout() {
     await request("/api/auth/logout", { method: "POST" }).catch(() => {});
     if (typeof window !== "undefined") {
+      window.localStorage.removeItem("sessionToken");
       window.sessionStorage.removeItem("sessionToken");
     }
-    setUser({ name: "Administrador", role: "admin" });
+    setUser(null);
     setNotice("Sessão encerrada.");
   }
   function edit(resource, item = {}) {
@@ -149,30 +250,40 @@ export default function Home() {
       setNotice(error.message);
     }
   }
+  async function confirmReceipt(item) {
+    try {
+      await request(`/api/materials/${item.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          received: true,
+          receivedDate: new Date().toISOString().slice(0, 10),
+        }),
+      });
+      await refresh();
+      setNotice("Recebimento confirmado.");
+    } catch (error) {
+      setNotice(error.message);
+    }
+  }
 
   return (
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand-mark">N</span>
           <div>
             <b>NMP</b>
             <small>STELECOM</small>
           </div>
         </div>
-        <nav>
-          {[
-            ["dashboard", "Dashboard"],
-            ["processes", "Processos"],
-            ["materials", "Materiais"],
-            ["infos", "Informações"],
-            ["history", "Histórico"],
-          ].map(([key, label]) => (
+        <nav aria-label="Navegação principal">
+          <span className="nav-label">NAVEGAÇÃO</span>
+          {navigationItems.map(([key, label, Icon]) => (
             <button
               key={key}
               className={view === key ? "active" : ""}
               onClick={() => setView(key)}
             >
+              <Icon size={17} strokeWidth={2} aria-hidden="true" />
               {label}
             </button>
           ))}
@@ -180,21 +291,26 @@ export default function Home() {
         <div className="account">
           <div className="avatar">{user ? user.name[0] : "V"}</div>
           <div>
-            <b>{user?.name || "Administrador"}</b>
-            <small>Modo administrativo</small>
+            <b>{user?.name || "Visitante"}</b>
+            <small>{user ? "Modo administrativo" : "Acesso somente leitura"}</small>
           </div>
-          <button
-            className="logout"
-            onClick={() => logout()}
-          >
-            Sair
-          </button>
+          {user ? (
+            <button className="logout" onClick={() => logout()}>
+              <LogOut size={14} aria-hidden="true" />
+              Sair
+            </button>
+          ) : (
+            <button className="logout" onClick={() => setLoginOpen(true)}>
+              <LogIn size={14} aria-hidden="true" />
+              Entrar
+            </button>
+          )}
         </div>
       </aside>
       <main>
         <header>
           <div>
-            <small>SISTEMA DE MONITORAMENTO</small>
+            <small>SISTEMA DE INFORMAÇÃO</small>
             <h1>
               {view === "dashboard"
                 ? "Dashboard"
@@ -203,18 +319,42 @@ export default function Home() {
                   : labels[view]}
             </h1>
           </div>
-          <button
-            className="login-button"
-            onClick={() => logout()}
-          >
-            Sair
-          </button>
+          <div className="header-actions">
+            <div className="sync-status">
+              <span className="sync-dot" />
+              <span>{lastUpdated ? "Dados atualizados" : "Carregando dados"}</span>
+              {lastUpdated && <small>{lastUpdated.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</small>}
+            </div>
+            <button className="icon-button" onClick={refreshDashboard} title="Atualizar painel" aria-label="Atualizar painel">
+              <RefreshCw size={17} aria-hidden="true" />
+            </button>
+            <button
+              className="login-button"
+              onClick={() => (user ? logout() : setLoginOpen(true))}
+            >
+              {user ? <LogOut size={16} aria-hidden="true" /> : <LogIn size={16} aria-hidden="true" />}
+              {user ? "Sair" : "Entrar"}
+            </button>
+          </div>
         </header>
         <section className="content">
           {view === "dashboard" ? (
-            <Dashboard metrics={metrics} data={data} onNavigate={setView} />
-          ) : view === "history" ? (
-            <History rows={data.history} />
+            <Dashboard
+              metrics={metrics}
+              data={data}
+              canManage={Boolean(user)}
+              onNavigate={setView}
+              onRefresh={refreshDashboard}
+              onEdit={edit}
+              onDelete={remove}
+              onConfirmReceipt={confirmReceipt}
+            />
+          ) : view === "deliveries" ? (
+            <DeliveredMaterials
+              rows={data.materials.filter((item) => item.received)}
+              canManage={Boolean(user)}
+              onDelete={remove}
+            />
           ) : (
             <Resource
               resource={view}
@@ -282,23 +422,56 @@ export default function Home() {
               {fields[form.resource].map(([name, label]) => (
                 <label key={name}>
                   {label}
-                  <input
-                    name={name}
-                    type={
-                      name.includes("Date") ||
-                      ["date", "startDate", "deadline"].includes(name)
-                        ? "date"
-                        : name === "qty"
-                          ? "number"
-                          : "text"
-                    }
-                    defaultValue={form.values[name] || ""}
-                    required={
-                      ["name", "title", "text", "date", "id"].includes(name) &&
-                      !(form.resource === "materials" && name === "date")
-                    }
-                    disabled={name === "id" && Boolean(form.id)}
-                  />
+                  {form.resource === "processes" && processOptions[name] ? (
+                    <select
+                      name={name}
+                      defaultValue={form.values[name] || processOptions[name][0]}
+                      required
+                    >
+                      {processOptions[name].map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  ) : form.resource === "infos" && infoOptions[name] ? (
+                    <select
+                      name={name}
+                      defaultValue={form.values[name] || infoOptions[name][0]}
+                      required
+                    >
+                      {infoOptions[name].map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  ) : name === "notes" ? (
+                    <textarea
+                      name={name}
+                      defaultValue={form.values[name] || ""}
+                      placeholder="Detalhes complementares do material"
+                    />
+                  ) : (
+                    <input
+                      name={name}
+                      type={
+                        name.includes("Date") ||
+                        (["date", "startDate", "deadline"].includes(name) &&
+                          form.resource !== "history")
+                          ? "date"
+                          : name === "qty"
+                            ? "number"
+                            : "text"
+                      }
+                      defaultValue={form.values[name] || ""}
+                      required={
+                        ["name", "title", "text", "date", "id"].includes(name) &&
+                        !(form.resource === "materials" && name === "date")
+                      }
+                      disabled={name === "id" && Boolean(form.id)}
+                    />
+                  )}
                 </label>
               ))}
             </div>
@@ -312,13 +485,32 @@ export default function Home() {
   );
 }
 
-function Dashboard({ metrics, data, onNavigate }) {
+function Dashboard({
+  metrics,
+  data,
+  canManage,
+  onNavigate,
+  onRefresh,
+  onEdit,
+  onDelete,
+  onConfirmReceipt,
+}) {
+  const upcomingMaterials = data.materials
+    .filter((item) => !item.received)
+    .sort((first, second) =>
+      String(first.date || "9999-12-31").localeCompare(
+        String(second.date || "9999-12-31"),
+      ),
+    )
+    .slice(0, 5);
+
   return (
     <>
       <div className="hero">
         <div>
           <span className="kicker">VISÃO OPERACIONAL</span>
-          <h2>Sistema de Informação Núcleo de Material e Patrimônio</h2>
+          <h2>Sistema de Informações APS/AFM
+          </h2>
           <p>Acompanhe AFM e APS.</p>
         </div>
         <button className="primary" onClick={() => onNavigate("processes")}>
@@ -326,11 +518,12 @@ function Dashboard({ metrics, data, onNavigate }) {
         </button>
       </div>
       <div className="metrics">
-        <Metric label="Processos" value={metrics.processes} />
-        <Metric label="Em andamento" value={metrics.active} />
+        <Metric label="Processos" value={metrics.processes} tone="blue" />
+        <Metric label="Em andamento" value={metrics.active} tone="gold" />
         <Metric label="Atrasados" value={metrics.late} alert />
-        <Metric label="Materiais recebidos" value={metrics.received} />
+        <Metric label="Materiais recebidos" value={metrics.received} tone="green" />
       </div>
+      <DashboardCharts data={data} />
       <div className="columns">
         <div className="panel">
           <div className="panel-head">
@@ -344,7 +537,9 @@ function Dashboard({ metrics, data, onNavigate }) {
                 <b>
                   #{item.id} {item.name}
                 </b>
-                <small>{item.responsible || "Sem responsável"}</small>
+                <small>
+                  Responsável: {item.responsible || "Não informado"}
+                </small>
               </div>
               <span className="status">{item.status}</span>
             </div>
@@ -360,15 +555,264 @@ function Dashboard({ metrics, data, onNavigate }) {
           </strong>
         </div>
       </div>
+      <div className="panel dashboard-infos">
+        <div className="panel-head">
+          <div>
+            <span className="kicker">COMUNICADOS</span>
+            <h3>Informações recentes</h3>
+          </div>
+          <div className="dashboard-info-actions">
+            <button onClick={onRefresh}>Atualizar</button>
+            <button onClick={() => onNavigate("infos")}>Ver informações</button>
+          </div>
+        </div>
+        {data.infos.length ? (
+          data.infos.slice(0, 4).map((item) => (
+            <div className="info-row" key={item.id}>
+              <div>
+                <b>{item.title}</b>
+                <small>{item.text || "Sem conteúdo informado"}</small>
+              </div>
+              <div className="info-meta">
+                <span>{item.category || "Geral"}</span>
+                <strong>{item.priority || "Sem prioridade"}</strong>
+                <small>{item.date || "Sem data"}</small>
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="empty">Nenhuma informação cadastrada.</div>
+        )}
+      </div>
+      <div className="panel material-panel">
+        <div className="panel-head">
+          <div>
+            <span className="kicker">RECEBIMENTO</span>
+            <h3>Materiais a caminho</h3>
+          </div>
+          <button onClick={() => onNavigate("materials")}>Ver materiais</button>
+        </div>
+        {upcomingMaterials.length ? (
+          upcomingMaterials.map((item) => (
+            <div className="list-row" key={item.id}>
+              <span className="dot blue" />
+              <div>
+                <b>{item.name}</b>
+                <small>{item.process || item.supplier || "Sem processo informado"}</small>
+              </div>
+              <span className="status">{item.date || "Data não informada"}</span>
+              <div className="material-actions">
+                <button
+                  className="action"
+                  disabled={!canManage}
+                  onClick={() => onConfirmReceipt(item)}
+                >
+                  Confirmar recebimento
+                </button>
+                <button
+                  className="action"
+                  disabled={!canManage}
+                  onClick={() => onEdit("materials", item)}
+                >
+                  Editar
+                </button>
+                <button
+                  className="action danger"
+                  disabled={!canManage}
+                  onClick={() => onDelete("materials", item.id)}
+                >
+                  Excluir
+                </button>
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="empty">Nenhum material pendente de recebimento.</div>
+        )}
+      </div>
     </>
   );
 }
-function Metric({ label, value, alert }) {
+function DashboardCharts({ data }) {
+  const countBy = (items, field) =>
+    Object.entries(
+      items.reduce((counts, item) => {
+        const label = item[field] || "Não informado";
+        counts[label] = (counts[label] || 0) + 1;
+        return counts;
+      }, {}),
+    ).map(([name, value]) => ({ name, value }));
+
+  const statusData = countBy(data.processes, "status");
+  const priorityLevels = { Baixa: 1, "Média": 2, Alta: 3 };
+  const priorityData = data.processes.map((item) => ({
+    name: item.name || `Processo #${item.id}`,
+    priority: item.priority || "Não informada",
+    value: priorityLevels[item.priority] || 0,
+  }));
+  const materialsByProcess = countBy(data.materials, "process");
+  const deliveriesByMaterial = data.materials
+    .filter((item) => !item.received)
+    .sort((first, second) =>
+      String(first.date || "9999-12-31").localeCompare(
+        String(second.date || "9999-12-31"),
+      ),
+    )
+    .slice(0, 6)
+    .map((item) => ({
+      name: item.name || "Material não informado",
+      date: item.date || "Data não informada",
+      value: Number(item.qty) || 1,
+    }));
+
   return (
-    <div className={"metric " + (alert ? "alert" : "")}>
+    <section className="charts-section" aria-label="Indicadores do dashboard">
+      <div className="section-heading">
+        <div>
+          <span className="kicker">ANÁLISE OPERACIONAL</span>
+          <h2>Visão dos registros</h2>
+        </div>
+      </div>
+      <div className="charts-grid">
+        <ChartPanel title="Processos por status">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={statusData}
+                dataKey="value"
+                nameKey="name"
+                innerRadius={42}
+                outerRadius={68}
+                paddingAngle={3}
+              >
+                {statusData.map((item, index) => (
+                  <Cell key={item.name} fill={chartColors[index % chartColors.length]} />
+                ))}
+              </Pie>
+              <Tooltip />
+              <Legend iconType="circle" />
+            </PieChart>
+          </ResponsiveContainer>
+        </ChartPanel>
+        <ChartPanel title="Prioridade dos processos">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={priorityData} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
+              <XAxis type="number" domain={[0, 3]} ticks={[1, 2, 3]} allowDecimals={false} tickLine={false} axisLine={false} />
+              <YAxis type="category" dataKey="name" width={105} tickLine={false} axisLine={false} />
+              <Tooltip
+                cursor={{ fill: "#eef5ff" }}
+                formatter={(value, name, item) => [item.payload.priority, "Prioridade"]}
+              />
+              <Bar dataKey="value" name="Prioridade" fill="#e5a93b" radius={[0, 5, 5, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </ChartPanel>
+        <ChartPanel title="Materiais por processo">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={materialsByProcess} layout="vertical" margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>
+              <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
+              <YAxis type="category" dataKey="name" width={78} tickLine={false} axisLine={false} />
+              <Tooltip cursor={{ fill: "#eef5ff" }} />
+              <Bar dataKey="value" name="Materiais" fill="#38a169" radius={[0, 5, 5, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </ChartPanel>
+        <ChartPanel title="Próximos recebimentos">
+          {deliveriesByMaterial.length ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={deliveriesByMaterial} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
+                <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
+                <YAxis type="category" dataKey="name" width={105} tickLine={false} axisLine={false} />
+                <Tooltip
+                  cursor={{ fill: "#eef5ff" }}
+                  formatter={(value, name, item) => [
+                    `${value} unidade(s) - ${item.payload.date}`,
+                    "Quantidade e previsão",
+                  ]}
+                />
+                <Bar dataKey="value" name="Materiais" fill="#8064d8" radius={[0, 5, 5, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="chart-empty">Nenhum material com recebimento pendente.</div>
+          )}
+        </ChartPanel>
+      </div>
+    </section>
+  );
+}
+function ChartPanel({ title, children }) {
+  return (
+    <div className="panel chart-panel">
+      <h3>{title}</h3>
+      <div className="chart-canvas">{children}</div>
+    </div>
+  );
+}
+function Metric({ label, value, alert, tone }) {
+  return (
+    <div className={`metric ${alert ? "alert" : ""} ${tone || ""}`}>
       <small>{label}</small>
       <strong>{value}</strong>
       <span>Atualizado agora</span>
+    </div>
+  );
+}
+function DeliveredMaterials({ rows, canManage, onDelete }) {
+  return (
+    <div className="panel table-panel deliveries-panel">
+      <div className="panel-head">
+        <div>
+          <span className="kicker">RECEBIMENTOS CONFIRMADOS</span>
+          <h2>Materiais entregues</h2>
+        </div>
+        <span className="delivery-summary">
+          {rows.length} {rows.length === 1 ? "entrega confirmada" : "entregas confirmadas"}
+        </span>
+      </div>
+      <div className="table-wrap">
+        <table className="deliveries-table">
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Material</th>
+              <th>Processo</th>
+              <th>Quantidade</th>
+              <th>Fornecedor</th>
+              <th>Previsão</th>
+              <th>Recebido em</th>
+              <th>Observações</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((item) => (
+              <tr key={item.id}>
+                <td>{item.code || "-"}</td>
+                <td><b>{item.name || "-"}</b></td>
+                <td>{item.process || "-"}</td>
+                <td>{item.qty ?? "-"}</td>
+                <td>{item.supplier || "-"}</td>
+                <td>{item.date || "-"}</td>
+                <td>{item.receivedDate || "-"}</td>
+                <td>{item.notes || "-"}</td>
+                <td>
+                  <button
+                    className="action danger"
+                    disabled={!canManage}
+                    onClick={() => onDelete("materials", item.id)}
+                  >
+                    Apagar
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!rows.length && (
+          <div className="empty">Nenhum material entregue foi confirmado.</div>
+        )}
+      </div>
     </div>
   );
 }
@@ -428,40 +872,6 @@ function Resource({ resource, rows, canManage, onEdit, onDelete }) {
         {!rows.length && (
           <div className="empty">Nenhum registro cadastrado.</div>
         )}
-      </div>
-    </div>
-  );
-}
-function History({ rows }) {
-  return (
-    <div className="panel table-panel">
-      <div className="panel-head">
-        <div>
-          <span className="kicker">AUDITORIA</span>
-          <h2>Histórico de operações</h2>
-        </div>
-      </div>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Data</th>
-              <th>Usuário</th>
-              <th>Ação</th>
-              <th>Detalhes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id}>
-                <td>{row.date}</td>
-                <td>{row.user}</td>
-                <td>{row.action}</td>
-                <td>{row.detail}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </div>
     </div>
   );
