@@ -6,6 +6,7 @@
     "start": "next start",
     "dev": "next dev",
     "test": "node --test",
+    "migrate:neon": "node scripts/migrate-sqlite-to-neon.js",
     "build": "node -e \"const fs=require('fs'); const path=require('path'); const dir=path.join(process.cwd(), '.next'); if (fs.existsSync(dir)) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (error) { if (error.code !== 'EPERM') throw error; const files=fs.readdirSync(dir); for (const file of files) { const full=path.join(dir, file); try { fs.rmSync(full, { recursive: true, force: true }); } catch (e) { if (e.code !== 'EPERM') throw e; } } } }\" && next build"
   },
   "dependencies": {
@@ -17,5 +18,8 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "recharts": "^3.10.1"
+  },
+  "devDependencies": {
+    "sql.js": "^1.14.2"
   }
 }
