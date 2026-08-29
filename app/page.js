@@ -228,6 +228,14 @@ export default function Home() {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.target).entries());
     if (form.resource === "materials") values.qty = Number(values.qty || 0);
+    if (
+      form.resource === "processes" &&
+      !form.id &&
+      data.processes.some((item) => item.id === values.id)
+    ) {
+      setNotice("Já existe um processo cadastrado com este número.");
+      return;
+    }
     try {
       await request(`/api/${form.resource}${form.id ? `/${form.id}` : ""}`, {
         method: form.id ? "PUT" : "POST",
