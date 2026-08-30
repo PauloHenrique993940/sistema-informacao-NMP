@@ -6,6 +6,8 @@ import {
   BarChart,
   Cell,
   Legend,
+  Line,
+  LineChart,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -15,14 +17,18 @@ import {
 } from "recharts";
 import {
   Bell,
+  AlertTriangle,
   ClipboardList,
   History,
   LayoutDashboard,
+  Lock,
   LogIn,
   LogOut,
   Package,
   RefreshCw,
+  ShieldCheck,
   Truck,
+  User,
 } from "lucide-react";
 
 const empty = { processes: [], materials: [], infos: [], history: [] };
@@ -68,7 +74,7 @@ const fields = {
   ],
 };
 
-const chartColors = ["#1f6feb", "#e5a93b", "#38a169", "#d94b4b", "#8064d8"];
+const chartColors = ["#123a8f", "#ff7a1a", "#14b8a6", "#38a169", "#ef4444"];
 const visitorViews = [
   "dashboard",
   "processes",
@@ -110,17 +116,36 @@ export default function Home() {
   const [form, setForm] = useState(null);
   const [notice, setNotice] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [flash, setFlash] = useState(false);
+
+  function triggerFlash() {
+    setFlash(true);
+    setTimeout(() => setFlash(false), 400);
+  }
 
   async function refresh() {
-    const response = await fetch("/api/all", { credentials: "include" });
-    if (response.ok) {
-      setData(await response.json());
-      setLastUpdated(new Date());
+    setIsRefreshing(true);
+    const startedAt = Date.now();
+    try {
+      const response = await fetch("/api/all", { credentials: "include" });
+      if (response.ok) {
+        setData(await response.json());
+        setLastUpdated(new Date());
+      }
+    } finally {
+      const elapsed = Date.now() - startedAt;
+      const minDuration = 600;
+      if (elapsed < minDuration) {
+        await new Promise((resolve) => setTimeout(resolve, minDuration - elapsed));
+      }
+      setIsRefreshing(false);
     }
   }
   async function refreshDashboard() {
+    triggerFlash();
     await refresh();
-    setNotice("Painel atualizado.");
+    setNotice("Página atualizada.");
   }
   useEffect(() => {
     refresh();
@@ -146,7 +171,6 @@ export default function Home() {
         const currentIndex = visitorViews.indexOf(currentView);
         return visitorViews[(currentIndex + 1) % visitorViews.length];
       });
-      refresh();
     }, 8000);
 
     return () => window.clearInterval(rotation);
@@ -276,6 +300,13 @@ export default function Home() {
 
   return (
     <div className="shell">
+      {flash && <div className="screen-flash" aria-hidden="true" />}
+      {isRefreshing && (
+        <div className="loading-overlay" role="status" aria-live="polite">
+          <RefreshCw size={38} className="spin" aria-hidden="true" />
+          <span>Atualizando...</span>
+        </div>
+      )}
       <aside className="sidebar">
         <div className="brand">
           <div>
@@ -328,13 +359,23 @@ export default function Home() {
             </h1>
           </div>
           <div className="header-actions">
+            <span className="secure-badge" title="Conexão protegida e dados validados">
+              <ShieldCheck size={14} aria-hidden="true" />
+              Sistema seguro
+            </span>
             <div className="sync-status">
-              <span className="sync-dot" />
-              <span>{lastUpdated ? "Dados atualizados" : "Carregando dados"}</span>
+              <span className={`sync-dot${isRefreshing ? " spinning" : ""}`} />
+              <span>{isRefreshing ? "Atualizando dados" : lastUpdated ? "Dados atualizados" : "Carregando dados"}</span>
               {lastUpdated && <small>{lastUpdated.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</small>}
             </div>
-            <button className="icon-button" onClick={refreshDashboard} title="Atualizar painel" aria-label="Atualizar painel">
-              <RefreshCw size={17} aria-hidden="true" />
+            <button
+              className="icon-button"
+              onClick={refreshDashboard}
+              disabled={isRefreshing}
+              title="Atualizar painel"
+              aria-label="Atualizar painel"
+            >
+              <RefreshCw size={17} className={isRefreshing ? "spin" : ""} aria-hidden="true" />
             </button>
             <button
               className="login-button"
@@ -351,6 +392,7 @@ export default function Home() {
               metrics={metrics}
               data={data}
               canManage={Boolean(user)}
+              isRefreshing={isRefreshing}
               onNavigate={setView}
               onRefresh={refreshDashboard}
               onEdit={edit}
@@ -382,7 +424,7 @@ export default function Home() {
             event.target === event.currentTarget && setLoginOpen(false)
           }
         >
-          <form className="modal" onSubmit={login}>
+          <form className="modal login-modal" onSubmit={login}>
             <button
               type="button"
               className="close"
@@ -390,23 +432,33 @@ export default function Home() {
             >
               ×
             </button>
+            <div className="login-icon">
+              <Lock size={20} aria-hidden="true" />
+            </div>
             <span className="kicker">ACESSO RESTRITO</span>
             <h2>Entrar no painel</h2>
             <p>Use suas credenciais para gerenciar os registros.</p>
             <label>
               Usuário
-              <input name="username" defaultValue="admin" required />
+              <div className="input-wrap">
+                <User size={16} aria-hidden="true" />
+                <input name="username" defaultValue="admin" required />
+              </div>
             </label>
             <label>
               Senha
-              <input
-                name="password"
-                type="password"
-                defaultValue="admin123"
-                required
-              />
+              <div className="input-wrap">
+                <Lock size={16} aria-hidden="true" />
+                <input
+                  name="password"
+                  type="password"
+                  defaultValue="admin123"
+                  required
+                />
+              </div>
             </label>
             <button className="primary" type="submit">
+              <LogIn size={16} aria-hidden="true" />
               Entrar
             </button>
           </form>
@@ -497,6 +549,7 @@ function Dashboard({
   metrics,
   data,
   canManage,
+  isRefreshing,
   onNavigate,
   onRefresh,
   onEdit,
@@ -526,10 +579,10 @@ function Dashboard({
         </button>
       </div>
       <div className="metrics">
-        <Metric label="Processos" value={metrics.processes} tone="blue" />
-        <Metric label="Em andamento" value={metrics.active} tone="gold" />
-        <Metric label="Atrasados" value={metrics.late} alert />
-        <Metric label="Materiais recebidos" value={metrics.received} tone="green" />
+        <Metric label="Processos" value={metrics.processes} tone="blue" icon={ClipboardList} />
+        <Metric label="Em andamento" value={metrics.active} tone="gold" icon={Truck} />
+        <Metric label="Atrasados" value={metrics.late} alert icon={AlertTriangle} />
+        <Metric label="Materiais recebidos" value={metrics.received} tone="green" icon={Package} />
       </div>
       <DashboardCharts data={data} />
       <div className="columns">
@@ -570,7 +623,10 @@ function Dashboard({
             <h3>Informações recentes</h3>
           </div>
           <div className="dashboard-info-actions">
-            <button onClick={onRefresh}>Atualizar</button>
+            <button onClick={onRefresh} disabled={isRefreshing}>
+              <RefreshCw size={14} className={isRefreshing ? "spin" : ""} aria-hidden="true" />
+              {isRefreshing ? "Atualizando..." : "Atualizar"}
+            </button>
             <button onClick={() => onNavigate("infos")}>Ver informações</button>
           </div>
         </div>
@@ -642,6 +698,10 @@ function Dashboard({
   );
 }
 function DashboardCharts({ data }) {
+  const [statusChartType, setStatusChartType] = useState("pie");
+  const [priorityChartType, setPriorityChartType] = useState("bar");
+  const [materialsChartType, setMaterialsChartType] = useState("bar");
+  const [deliveriesChartType, setDeliveriesChartType] = useState("bar");
   const countBy = (items, field) =>
     Object.entries(
       items.reduce((counts, item) => {
@@ -659,6 +719,7 @@ function DashboardCharts({ data }) {
     value: priorityLevels[item.priority] || 0,
   }));
   const materialsByProcess = countBy(data.materials, "process");
+  const priorityCounts = countBy(data.processes, "priority");
   const deliveriesByMaterial = data.materials
     .filter((item) => !item.received)
     .sort((first, second) =>
@@ -682,64 +743,209 @@ function DashboardCharts({ data }) {
         </div>
       </div>
       <div className="charts-grid">
-        <ChartPanel title="Processos por status">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={statusData}
-                dataKey="value"
-                nameKey="name"
-                innerRadius={42}
-                outerRadius={68}
-                paddingAngle={3}
+        <ChartPanel
+          title="Processos por status"
+          actions={
+            <div className="chart-toggle" role="group" aria-label="Tipo de gráfico">
+              <button
+                type="button"
+                className={statusChartType === "pie" ? "active" : ""}
+                onClick={() => setStatusChartType("pie")}
               >
-                {statusData.map((item, index) => (
-                  <Cell key={item.name} fill={chartColors[index % chartColors.length]} />
-                ))}
-              </Pie>
-              <Tooltip />
-              <Legend iconType="circle" />
-            </PieChart>
-          </ResponsiveContainer>
-        </ChartPanel>
-        <ChartPanel title="Prioridade dos processos">
+                Pizza
+              </button>
+              <button
+                type="button"
+                className={statusChartType === "bar" ? "active" : ""}
+                onClick={() => setStatusChartType("bar")}
+              >
+                Barras
+              </button>
+            </div>
+          }
+        >
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={priorityData} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
-              <XAxis type="number" domain={[0, 3]} ticks={[1, 2, 3]} allowDecimals={false} tickLine={false} axisLine={false} />
-              <YAxis type="category" dataKey="name" width={105} tickLine={false} axisLine={false} />
-              <Tooltip
-                cursor={{ fill: "#eef5ff" }}
-                formatter={(value, name, item) => [item.payload.priority, "Prioridade"]}
-              />
-              <Bar dataKey="value" name="Prioridade" fill="#e5a93b" radius={[0, 5, 5, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartPanel>
-        <ChartPanel title="Materiais por processo">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={materialsByProcess} layout="vertical" margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>
-              <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
-              <YAxis type="category" dataKey="name" width={78} tickLine={false} axisLine={false} />
-              <Tooltip cursor={{ fill: "#eef5ff" }} />
-              <Bar dataKey="value" name="Materiais" fill="#38a169" radius={[0, 5, 5, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </ChartPanel>
-        <ChartPanel title="Próximos recebimentos">
-          {deliveriesByMaterial.length ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={deliveriesByMaterial} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
+            {statusChartType === "pie" ? (
+              <PieChart>
+                <Pie
+                  data={statusData}
+                  dataKey="value"
+                  nameKey="name"
+                  innerRadius={42}
+                  outerRadius={68}
+                  paddingAngle={3}
+                >
+                  {statusData.map((item, index) => (
+                    <Cell key={item.name} fill={chartColors[index % chartColors.length]} />
+                  ))}
+                </Pie>
+                <Tooltip />
+                <Legend iconType="circle" />
+              </PieChart>
+            ) : (
+              <BarChart data={statusData} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
                 <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
+                <YAxis type="category" dataKey="name" width={105} tickLine={false} axisLine={false} />
+                <Tooltip cursor={{ fill: "#eef5ff" }} />
+                <Bar dataKey="value" name="Processos" radius={[0, 5, 5, 0]}>
+                  {statusData.map((item, index) => (
+                    <Cell key={item.name} fill={chartColors[index % chartColors.length]} />
+                  ))}
+                </Bar>
+              </BarChart>
+            )}
+          </ResponsiveContainer>
+        </ChartPanel>
+        <ChartPanel
+          title="Prioridade dos processos"
+          actions={
+            <div className="chart-toggle" role="group" aria-label="Tipo de gráfico">
+              <button
+                type="button"
+                className={priorityChartType === "bar" ? "active" : ""}
+                onClick={() => setPriorityChartType("bar")}
+              >
+                Barras
+              </button>
+              <button
+                type="button"
+                className={priorityChartType === "pie" ? "active" : ""}
+                onClick={() => setPriorityChartType("pie")}
+              >
+                Pizza
+              </button>
+            </div>
+          }
+        >
+          <ResponsiveContainer width="100%" height="100%">
+            {priorityChartType === "bar" ? (
+              <BarChart data={priorityData} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
+                <XAxis type="number" domain={[0, 3]} ticks={[1, 2, 3]} allowDecimals={false} tickLine={false} axisLine={false} />
                 <YAxis type="category" dataKey="name" width={105} tickLine={false} axisLine={false} />
                 <Tooltip
                   cursor={{ fill: "#eef5ff" }}
-                  formatter={(value, name, item) => [
-                    `${value} unidade(s) - ${item.payload.date}`,
-                    "Quantidade e previsão",
-                  ]}
+                  formatter={(value, name, item) => [item.payload.priority, "Prioridade"]}
                 />
-                <Bar dataKey="value" name="Materiais" fill="#8064d8" radius={[0, 5, 5, 0]} />
+                <Bar dataKey="value" name="Prioridade" fill="#ff7a1a" radius={[0, 5, 5, 0]} />
               </BarChart>
+            ) : (
+              <PieChart>
+                <Pie
+                  data={priorityCounts}
+                  dataKey="value"
+                  nameKey="name"
+                  innerRadius={42}
+                  outerRadius={68}
+                  paddingAngle={3}
+                >
+                  {priorityCounts.map((item, index) => (
+                    <Cell key={item.name} fill={chartColors[index % chartColors.length]} />
+                  ))}
+                </Pie>
+                <Tooltip />
+                <Legend iconType="circle" />
+              </PieChart>
+            )}
+          </ResponsiveContainer>
+        </ChartPanel>
+        <ChartPanel
+          title="Materiais por processo"
+          actions={
+            <div className="chart-toggle" role="group" aria-label="Tipo de gráfico">
+              <button
+                type="button"
+                className={materialsChartType === "bar" ? "active" : ""}
+                onClick={() => setMaterialsChartType("bar")}
+              >
+                Barras
+              </button>
+              <button
+                type="button"
+                className={materialsChartType === "pie" ? "active" : ""}
+                onClick={() => setMaterialsChartType("pie")}
+              >
+                Pizza
+              </button>
+            </div>
+          }
+        >
+          <ResponsiveContainer width="100%" height="100%">
+            {materialsChartType === "bar" ? (
+              <BarChart data={materialsByProcess} layout="vertical" margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>
+                <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
+                <YAxis type="category" dataKey="name" width={78} tickLine={false} axisLine={false} />
+                <Tooltip cursor={{ fill: "#eef5ff" }} />
+                <Bar dataKey="value" name="Materiais" fill="#38a169" radius={[0, 5, 5, 0]} />
+              </BarChart>
+            ) : (
+              <PieChart>
+                <Pie
+                  data={materialsByProcess}
+                  dataKey="value"
+                  nameKey="name"
+                  innerRadius={42}
+                  outerRadius={68}
+                  paddingAngle={3}
+                >
+                  {materialsByProcess.map((item, index) => (
+                    <Cell key={item.name} fill={chartColors[index % chartColors.length]} />
+                  ))}
+                </Pie>
+                <Tooltip />
+                <Legend iconType="circle" />
+              </PieChart>
+            )}
+          </ResponsiveContainer>
+        </ChartPanel>
+        <ChartPanel
+          title="Próximos recebimentos"
+          actions={
+            <div className="chart-toggle" role="group" aria-label="Tipo de gráfico">
+              <button
+                type="button"
+                className={deliveriesChartType === "bar" ? "active" : ""}
+                onClick={() => setDeliveriesChartType("bar")}
+              >
+                Barras
+              </button>
+              <button
+                type="button"
+                className={deliveriesChartType === "line" ? "active" : ""}
+                onClick={() => setDeliveriesChartType("line")}
+              >
+                Linha
+              </button>
+            </div>
+          }
+        >
+          {deliveriesByMaterial.length ? (
+            <ResponsiveContainer width="100%" height="100%">
+              {deliveriesChartType === "bar" ? (
+                <BarChart data={deliveriesByMaterial} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
+                  <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
+                  <YAxis type="category" dataKey="name" width={105} tickLine={false} axisLine={false} />
+                  <Tooltip
+                    cursor={{ fill: "#eef5ff" }}
+                    formatter={(value, name, item) => [
+                      `${value} unidade(s) - ${item.payload.date}`,
+                      "Quantidade e previsão",
+                    ]}
+                  />
+                  <Bar dataKey="value" name="Materiais" fill="#14b8a6" radius={[0, 5, 5, 0]} />
+                </BarChart>
+              ) : (
+                <LineChart data={deliveriesByMaterial} margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
+                  <XAxis dataKey="name" tickLine={false} axisLine={false} interval={0} angle={-15} textAnchor="end" height={50} />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
+                  <Tooltip
+                    formatter={(value, name, item) => [
+                      `${value} unidade(s) - ${item.payload.date}`,
+                      "Quantidade e previsão",
+                    ]}
+                  />
+                  <Line type="monotone" dataKey="value" name="Materiais" stroke="#14b8a6" strokeWidth={2} dot={{ r: 4 }} />
+                </LineChart>
+              )}
             </ResponsiveContainer>
           ) : (
             <div className="chart-empty">Nenhum material com recebimento pendente.</div>
@@ -749,17 +955,25 @@ function DashboardCharts({ data }) {
     </section>
   );
 }
-function ChartPanel({ title, children }) {
+function ChartPanel({ title, actions, children }) {
   return (
     <div className="panel chart-panel">
-      <h3>{title}</h3>
+      <div className="chart-panel-head">
+        <h3>{title}</h3>
+        {actions}
+      </div>
       <div className="chart-canvas">{children}</div>
     </div>
   );
 }
-function Metric({ label, value, alert, tone }) {
+function Metric({ label, value, alert, tone, icon: Icon }) {
   return (
     <div className={`metric ${alert ? "alert" : ""} ${tone || ""}`}>
+      {Icon && (
+        <span className="metric-icon">
+          <Icon size={18} aria-hidden="true" />
+        </span>
+      )}
       <small>{label}</small>
       <strong>{value}</strong>
       <span>Atualizado agora</span>

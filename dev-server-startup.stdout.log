@@ -1,0 +1,15 @@
+
+> sistema-monitoramento-processos@1.0.0 dev
+> next dev
+
+  ▲ Next.js 14.2.35
+  - Local:        http://localhost:3000
+  - Environments: .env.local
+
+ ✓ Starting...
+ ✓ Ready in 7.2s
+ ○ Compiling /api/all ...
+ ✓ Compiled /api/all in 659ms (59 modules)
+ GET /api/all 200 in 2592ms
+   Reload env: .env.local
+ ✓ Compiled in 1526ms (203 modules)

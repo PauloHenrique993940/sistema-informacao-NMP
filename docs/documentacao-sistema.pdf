@@ -1,0 +1,127 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+3 0 obj
+<< /Type /Pages /Kids [4 0 R] /Count 1 >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /MediaBox [0 0 595.28 841.89] /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 2997 >>
+stream
+BT
+/F2 20 Tf
+1 0 0 1 56.00 785.89 Tm
+(Sistema de Informação APS/AFM) Tj
+/F1 13 Tf
+1 0 0 1 56.00 757.89 Tm
+(Documentação técnica e funcional  Setor de Logística) Tj
+/F2 13 Tf
+1 0 0 1 56.00 709.89 Tm
+(1. Visão geral) Tj
+/F1 10.5 Tf
+1 0 0 1 56.00 694.89 Tm
+(O Sistema de Informação APS/AFM é uma plataforma web para acompanhamento de processos,) Tj
+/F1 10.5 Tf
+1 0 0 1 56.00 679.89 Tm
+(materiais e comunicados de um setor de logística. Permite consulta pública \(somente leitura\)) Tj
+/F1 10.5 Tf
+1 0 0 1 56.00 664.89 Tm
+(e gestão completa para usuários autenticados.) Tj
+/F2 13 Tf
+1 0 0 1 56.00 643.89 Tm
+(2. Funcionalidades principais) Tj
+/F1 10.5 Tf
+1 0 0 1 72.00 628.89 Tm
+(" Dashboard com métricas de processos, materiais e prazos.) Tj
+/F1 10.5 Tf
+1 0 0 1 72.00 613.89 Tm
+(" Gráficos interativos com opção de alternância entre pizza, barras e linha.) Tj
+/F1 10.5 Tf
+1 0 0 1 72.00 598.89 Tm
+(" Cadastro, edição e exclusão de processos, materiais e informações \(usuários autenticados\).) Tj
+/F1 10.5 Tf
+1 0 0 1 72.00 583.89 Tm
+(" Confirmação de recebimento de materiais e histórico de ações.) Tj
+/F1 10.5 Tf
+1 0 0 1 72.00 568.89 Tm
+(" Atualização manual dos dados com indicador visual de carregamento.) Tj
+/F2 13 Tf
+1 0 0 1 56.00 547.89 Tm
+(3. Segurança implementada) Tj
+/F1 10.5 Tf
+1 0 0 1 72.00 532.89 Tm
+(" Autenticação por sessão com cookie httpOnly e token de sessão.) Tj
+/F1 10.5 Tf
+1 0 0 1 72.00 517.89 Tm
+(" Senhas armazenadas com hash \(scrypt\) e comparação por tempo constante \(timing-safe\).) Tj
+/F1 10.5 Tf
+1 0 0 1 72.00 502.89 Tm
+(" Limitação de tentativas de login \(rate limiting\) para mitigar força bruta.) Tj
+/F1 10.5 Tf
+1 0 0 1 72.00 487.89 Tm
+(" Validação de payload: tipos e tamanho máximo de campos em todas as rotas de escrita.) Tj
+/F1 10.5 Tf
+1 0 0 1 72.00 472.89 Tm
+(" Consultas parametrizadas \(proteção contra SQL Injection\); tabelas e campos vêm de listas) Tj
+/F1 10.5 Tf
+1 0 0 1 72.00 457.89 Tm
+(fixas no código.) Tj
+/F1 10.5 Tf
+1 0 0 1 72.00 442.89 Tm
+(" Cabeçalhos HTTP de segurança: X-Frame-Options, X-Content-Type-Options, Referrer-Policy,) Tj
+/F1 10.5 Tf
+1 0 0 1 72.00 427.89 Tm
+(Permissions-Policy e Strict-Transport-Security.) Tj
+/F2 13 Tf
+1 0 0 1 56.00 406.89 Tm
+(4. Identidade visual) Tj
+/F1 10.5 Tf
+1 0 0 1 56.00 391.89 Tm
+(Paleta inspirada na Bahia: azul turquesa \(mar\), amarelo sol e terracota, com cartões em tema) Tj
+/F1 10.5 Tf
+1 0 0 1 56.00 376.89 Tm
+(escuro navy para reforçar a identidade de logística regional.) Tj
+/F2 13 Tf
+1 0 0 1 56.00 355.89 Tm
+(5. Perfis de acesso) Tj
+/F1 10.5 Tf
+1 0 0 1 72.00 340.89 Tm
+(" Visitante: acesso somente leitura ao dashboard e listagens.) Tj
+/F1 10.5 Tf
+1 0 0 1 72.00 325.89 Tm
+(" Administrador: acesso completo, incluindo cadastro, edição, exclusão e histórico.) Tj
+/F2 13 Tf
+1 0 0 1 56.00 304.89 Tm
+(6. Suporte) Tj
+/F1 10.5 Tf
+1 0 0 1 56.00 289.89 Tm
+(Em caso de dúvidas ou problemas de acesso, entre em contato com o administrador responsável) Tj
+/F1 10.5 Tf
+1 0 0 1 56.00 274.89 Tm
+(pelo sistema.) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Catalog /Pages 3 0 R >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000079 00000 n 
+0000000154 00000 n 
+0000000211 00000 n 
+0000000353 00000 n 
+0000003402 00000 n 
+trailer
+<< /Size 7 /Root 6 0 R >>
+startxref
+3451
+%%EOF

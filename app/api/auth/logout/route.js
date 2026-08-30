@@ -3,6 +3,7 @@ import { readSessionToken } from '../../../../lib/auth';
 import { run } from '../../../../lib/db';
 
 export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
 
 export async function POST(request) {
   const token = readSessionToken(request);
