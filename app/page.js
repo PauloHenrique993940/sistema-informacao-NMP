@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   Cell,
@@ -10,8 +12,16 @@ import {
   LineChart,
   Pie,
   PieChart,
+  PolarAngleAxis,
+  PolarGrid,
+  PolarRadiusAxis,
+  Radar,
+  RadarChart,
   ResponsiveContainer,
+  Scatter,
+  ScatterChart,
   Tooltip,
+  Treemap,
   XAxis,
   YAxis,
 } from "recharts";
@@ -458,7 +468,7 @@ export default function Home() {
               <Lock size={20} aria-hidden="true" />
             </div>
             <span className="kicker">ACESSO RESTRITO</span>
-            <h2>Entrar no painel</h2>
+            <h2>Núcleo de Material e Patrimônio</h2>
             <p>Use suas credenciais para gerenciar os registros.</p>
             <label>
               Usuário
@@ -736,6 +746,118 @@ function Dashboard({
     </>
   );
 }
+const chartTypeOptions = [
+  { value: "bar", label: "Barras" },
+  { value: "line", label: "Linha" },
+  { value: "pie", label: "Pizza" },
+  { value: "doughnut", label: "Doughnut" },
+  { value: "area", label: "Área" },
+  { value: "scatter", label: "Dispersão" },
+  { value: "radar", label: "Radar" },
+  { value: "treemap", label: "Treemap" },
+];
+function ChartTypeSelect({ value, onChange }) {
+  return (
+    <select
+      className="chart-select"
+      aria-label="Tipo de gráfico"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      {chartTypeOptions.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+function GenericChart({ type, data, valueName, color, tooltipFormatter, colorful, nameWidth = 105 }) {
+  switch (type) {
+    case "line":
+      return (
+        <LineChart data={data} margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
+          <XAxis dataKey="name" tickLine={false} axisLine={false} interval={0} angle={-15} textAnchor="end" height={50} />
+          <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
+          <Tooltip formatter={tooltipFormatter} />
+          <Line type="monotone" dataKey="value" name={valueName} stroke={color} strokeWidth={2} dot={{ r: 4 }} />
+        </LineChart>
+      );
+    case "area":
+      return (
+        <AreaChart data={data} margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
+          <XAxis dataKey="name" tickLine={false} axisLine={false} interval={0} angle={-15} textAnchor="end" height={50} />
+          <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
+          <Tooltip formatter={tooltipFormatter} />
+          <Area type="monotone" dataKey="value" name={valueName} stroke={color} fill={color} fillOpacity={0.25} />
+        </AreaChart>
+      );
+    case "pie":
+    case "doughnut":
+      return (
+        <PieChart>
+          <Pie
+            data={data}
+            dataKey="value"
+            nameKey="name"
+            innerRadius={type === "doughnut" ? 52 : 0}
+            outerRadius={68}
+            paddingAngle={3}
+          >
+            {data.map((item, index) => (
+              <Cell key={item.name} fill={chartColors[index % chartColors.length]} />
+            ))}
+          </Pie>
+          <Tooltip formatter={tooltipFormatter} />
+          <Legend iconType="circle" />
+        </PieChart>
+      );
+    case "scatter":
+      return (
+        <ScatterChart margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
+          <XAxis type="category" dataKey="name" tickLine={false} axisLine={false} interval={0} angle={-15} textAnchor="end" height={50} name="Categoria" />
+          <YAxis type="number" dataKey="value" allowDecimals={false} tickLine={false} axisLine={false} name={valueName} />
+          <Tooltip cursor={{ strokeDasharray: "3 3" }} formatter={tooltipFormatter} />
+          <Scatter data={data} fill={color}>
+            {data.map((item, index) => (
+              <Cell key={item.name} fill={colorful ? chartColors[index % chartColors.length] : color} />
+            ))}
+          </Scatter>
+        </ScatterChart>
+      );
+    case "radar":
+      return (
+        <RadarChart data={data} outerRadius={68}>
+          <PolarGrid />
+          <PolarAngleAxis dataKey="name" tick={{ fontSize: 10 }} />
+          <PolarRadiusAxis allowDecimals={false} tick={{ fontSize: 10 }} />
+          <Tooltip formatter={tooltipFormatter} />
+          <Radar dataKey="value" name={valueName} stroke={color} fill={color} fillOpacity={0.35} />
+        </RadarChart>
+      );
+    case "treemap":
+      return (
+        <Treemap data={data} dataKey="value" nameKey="name" stroke="#fff" fill={color}>
+          <Tooltip formatter={tooltipFormatter} />
+          {data.map((item, index) => (
+            <Cell key={item.name} fill={colorful ? chartColors[index % chartColors.length] : color} />
+          ))}
+        </Treemap>
+      );
+    case "bar":
+    default:
+      return (
+        <BarChart data={data} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
+          <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
+          <YAxis type="category" dataKey="name" width={nameWidth} tickLine={false} axisLine={false} />
+          <Tooltip cursor={{ fill: "#eef5ff" }} formatter={tooltipFormatter} />
+          <Bar dataKey="value" name={valueName} fill={color} radius={[0, 5, 5, 0]}>
+            {colorful && data.map((item, index) => <Cell key={item.name} fill={chartColors[index % chartColors.length]} />)}
+          </Bar>
+        </BarChart>
+      );
+  }
+}
 function DashboardCharts({ data }) {
   const [statusChartType, setStatusChartType] = useState("pie");
   const [priorityChartType, setPriorityChartType] = useState("bar");
@@ -784,207 +906,57 @@ function DashboardCharts({ data }) {
       <div className="charts-grid">
         <ChartPanel
           title="Processos por status"
-          actions={
-            <div className="chart-toggle" role="group" aria-label="Tipo de gráfico">
-              <button
-                type="button"
-                className={statusChartType === "pie" ? "active" : ""}
-                onClick={() => setStatusChartType("pie")}
-              >
-                Pizza
-              </button>
-              <button
-                type="button"
-                className={statusChartType === "bar" ? "active" : ""}
-                onClick={() => setStatusChartType("bar")}
-              >
-                Barras
-              </button>
-            </div>
-          }
+          actions={<ChartTypeSelect value={statusChartType} onChange={setStatusChartType} />}
         >
           <ResponsiveContainer width="100%" height="100%">
-            {statusChartType === "pie" ? (
-              <PieChart>
-                <Pie
-                  data={statusData}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={42}
-                  outerRadius={68}
-                  paddingAngle={3}
-                >
-                  {statusData.map((item, index) => (
-                    <Cell key={item.name} fill={chartColors[index % chartColors.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-                <Legend iconType="circle" />
-              </PieChart>
-            ) : (
-              <BarChart data={statusData} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
-                <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
-                <YAxis type="category" dataKey="name" width={105} tickLine={false} axisLine={false} />
-                <Tooltip cursor={{ fill: "#eef5ff" }} />
-                <Bar dataKey="value" name="Processos" radius={[0, 5, 5, 0]}>
-                  {statusData.map((item, index) => (
-                    <Cell key={item.name} fill={chartColors[index % chartColors.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            )}
+            <GenericChart type={statusChartType} data={statusData} valueName="Processos" color={chartColors[0]} colorful nameWidth={105} />
           </ResponsiveContainer>
         </ChartPanel>
         <ChartPanel
           title="Prioridade dos processos"
-          actions={
-            <div className="chart-toggle" role="group" aria-label="Tipo de gráfico">
-              <button
-                type="button"
-                className={priorityChartType === "bar" ? "active" : ""}
-                onClick={() => setPriorityChartType("bar")}
-              >
-                Barras
-              </button>
-              <button
-                type="button"
-                className={priorityChartType === "pie" ? "active" : ""}
-                onClick={() => setPriorityChartType("pie")}
-              >
-                Pizza
-              </button>
-            </div>
-          }
+          actions={<ChartTypeSelect value={priorityChartType} onChange={setPriorityChartType} />}
         >
           <ResponsiveContainer width="100%" height="100%">
-            {priorityChartType === "bar" ? (
-              <BarChart data={priorityData} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
-                <XAxis type="number" domain={[0, 3]} ticks={[1, 2, 3]} allowDecimals={false} tickLine={false} axisLine={false} />
-                <YAxis type="category" dataKey="name" width={105} tickLine={false} axisLine={false} />
-                <Tooltip
-                  cursor={{ fill: "#eef5ff" }}
-                  formatter={(value, name, item) => [item.payload.priority, "Prioridade"]}
-                />
-                <Bar dataKey="value" name="Prioridade" fill="#ff7a1a" radius={[0, 5, 5, 0]} />
-              </BarChart>
-            ) : (
-              <PieChart>
-                <Pie
-                  data={priorityCounts}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={42}
-                  outerRadius={68}
-                  paddingAngle={3}
-                >
-                  {priorityCounts.map((item, index) => (
-                    <Cell key={item.name} fill={chartColors[index % chartColors.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-                <Legend iconType="circle" />
-              </PieChart>
-            )}
+            <GenericChart
+              type={priorityChartType}
+              data={priorityChartType === "bar" || priorityChartType === "line" || priorityChartType === "area" || priorityChartType === "scatter" || priorityChartType === "radar" ? priorityData : priorityCounts}
+              valueName="Prioridade"
+              color="#ff7a1a"
+              colorful={priorityChartType !== "bar" && priorityChartType !== "line" && priorityChartType !== "area" && priorityChartType !== "scatter" && priorityChartType !== "radar"}
+              tooltipFormatter={
+                priorityChartType === "bar" || priorityChartType === "line" || priorityChartType === "area" || priorityChartType === "scatter" || priorityChartType === "radar"
+                  ? (value, name, item) => [item.payload.priority, "Prioridade"]
+                  : undefined
+              }
+              nameWidth={105}
+            />
           </ResponsiveContainer>
         </ChartPanel>
         <ChartPanel
           title="Materiais por processo"
-          actions={
-            <div className="chart-toggle" role="group" aria-label="Tipo de gráfico">
-              <button
-                type="button"
-                className={materialsChartType === "bar" ? "active" : ""}
-                onClick={() => setMaterialsChartType("bar")}
-              >
-                Barras
-              </button>
-              <button
-                type="button"
-                className={materialsChartType === "pie" ? "active" : ""}
-                onClick={() => setMaterialsChartType("pie")}
-              >
-                Pizza
-              </button>
-            </div>
-          }
+          actions={<ChartTypeSelect value={materialsChartType} onChange={setMaterialsChartType} />}
         >
           <ResponsiveContainer width="100%" height="100%">
-            {materialsChartType === "bar" ? (
-              <BarChart data={materialsByProcess} layout="vertical" margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>
-                <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
-                <YAxis type="category" dataKey="name" width={78} tickLine={false} axisLine={false} />
-                <Tooltip cursor={{ fill: "#eef5ff" }} />
-                <Bar dataKey="value" name="Materiais" fill="#38a169" radius={[0, 5, 5, 0]} />
-              </BarChart>
-            ) : (
-              <PieChart>
-                <Pie
-                  data={materialsByProcess}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={42}
-                  outerRadius={68}
-                  paddingAngle={3}
-                >
-                  {materialsByProcess.map((item, index) => (
-                    <Cell key={item.name} fill={chartColors[index % chartColors.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-                <Legend iconType="circle" />
-              </PieChart>
-            )}
+            <GenericChart type={materialsChartType} data={materialsByProcess} valueName="Materiais" color="#38a169" nameWidth={78} />
           </ResponsiveContainer>
         </ChartPanel>
         <ChartPanel
           title="Próximos recebimentos"
-          actions={
-            <div className="chart-toggle" role="group" aria-label="Tipo de gráfico">
-              <button
-                type="button"
-                className={deliveriesChartType === "bar" ? "active" : ""}
-                onClick={() => setDeliveriesChartType("bar")}
-              >
-                Barras
-              </button>
-              <button
-                type="button"
-                className={deliveriesChartType === "line" ? "active" : ""}
-                onClick={() => setDeliveriesChartType("line")}
-              >
-                Linha
-              </button>
-            </div>
-          }
+          actions={<ChartTypeSelect value={deliveriesChartType} onChange={setDeliveriesChartType} />}
         >
           {deliveriesByMaterial.length ? (
             <ResponsiveContainer width="100%" height="100%">
-              {deliveriesChartType === "bar" ? (
-                <BarChart data={deliveriesByMaterial} layout="vertical" margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
-                  <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
-                  <YAxis type="category" dataKey="name" width={105} tickLine={false} axisLine={false} />
-                  <Tooltip
-                    cursor={{ fill: "#eef5ff" }}
-                    formatter={(value, name, item) => [
-                      `${value} unidade(s) - ${item.payload.date}`,
-                      "Quantidade e previsão",
-                    ]}
-                  />
-                  <Bar dataKey="value" name="Materiais" fill="#14b8a6" radius={[0, 5, 5, 0]} />
-                </BarChart>
-              ) : (
-                <LineChart data={deliveriesByMaterial} margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
-                  <XAxis dataKey="name" tickLine={false} axisLine={false} interval={0} angle={-15} textAnchor="end" height={50} />
-                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
-                  <Tooltip
-                    formatter={(value, name, item) => [
-                      `${value} unidade(s) - ${item.payload.date}`,
-                      "Quantidade e previsão",
-                    ]}
-                  />
-                  <Line type="monotone" dataKey="value" name="Materiais" stroke="#14b8a6" strokeWidth={2} dot={{ r: 4 }} />
-                </LineChart>
-              )}
+              <GenericChart
+                type={deliveriesChartType}
+                data={deliveriesByMaterial}
+                valueName="Materiais"
+                color="#14b8a6"
+                tooltipFormatter={(value, name, item) => [
+                  `${value} unidade(s) - ${item.payload.date}`,
+                  "Quantidade e previsão",
+                ]}
+                nameWidth={105}
+              />
             </ResponsiveContainer>
           ) : (
             <div className="chart-empty">Nenhum material com recebimento pendente.</div>
