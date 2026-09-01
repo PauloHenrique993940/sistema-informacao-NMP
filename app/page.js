@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -118,6 +118,7 @@ export default function Home() {
   const [lastUpdated, setLastUpdated] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [flash, setFlash] = useState(false);
+  const contentRef = useRef(null);
 
   function triggerFlash() {
     setFlash(true);
@@ -171,10 +172,26 @@ export default function Home() {
         const currentIndex = visitorViews.indexOf(currentView);
         return visitorViews[(currentIndex + 1) % visitorViews.length];
       });
-    }, 8000);
+    }, 30000);
 
     return () => window.clearInterval(rotation);
   }, [user]);
+  useEffect(() => {
+    if (user || view !== "dashboard") return undefined;
+
+    const scrollInterval = window.setInterval(() => {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      const currentScroll = window.scrollY;
+
+      if (currentScroll >= maxScroll - 10) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        window.scrollBy({ top: 150, behavior: 'smooth' });
+      }
+    }, 3000);
+
+    return () => window.clearInterval(scrollInterval);
+  }, [user, view]);
 
   const metrics = useMemo(
     () => ({
@@ -328,11 +345,15 @@ export default function Home() {
           ))}
         </nav>
         <div className="account">
-          <div className="avatar">{user ? user.name[0] : "V"}</div>
-          <div>
-            <b>{user?.name || "Visitante"}</b>
-            <small>{user ? "Modo administrativo" : "Acesso somente leitura"}</small>
-          </div>
+          {user && (
+            <>
+              <div className="avatar">{user.name[0]}</div>
+              <div>
+                <b>{user.name}</b>
+                <small>Modo administrativo</small>
+              </div>
+            </>
+          )}
           {user ? (
             <button className="logout" onClick={() => logout()}>
               <LogOut size={14} aria-hidden="true" />
@@ -386,12 +407,13 @@ export default function Home() {
             </button>
           </div>
         </header>
-        <section className="content">
+        <section className="content" ref={contentRef}>
           {view === "dashboard" ? (
             <Dashboard
               metrics={metrics}
               data={data}
               canManage={Boolean(user)}
+              isVisitor={!user}
               isRefreshing={isRefreshing}
               onNavigate={setView}
               onRefresh={refreshDashboard}
@@ -549,6 +571,7 @@ function Dashboard({
   metrics,
   data,
   canManage,
+  isVisitor,
   isRefreshing,
   onNavigate,
   onRefresh,
@@ -657,39 +680,55 @@ function Dashboard({
           <button onClick={() => onNavigate("materials")}>Ver materiais</button>
         </div>
         {upcomingMaterials.length ? (
-          upcomingMaterials.map((item) => (
-            <div className="list-row" key={item.id}>
-              <span className="dot blue" />
-              <div>
-                <b>{item.name}</b>
-                <small>{item.process || item.supplier || "Sem processo informado"}</small>
+          upcomingMaterials.map((item, index) => {
+            const isUrgent = index === 0;
+            return (
+              <div
+                className={`list-row ${isUrgent ? "material-highlight" : "material-upcoming"}`}
+                key={item.id}
+              >
+                {isUrgent && <span className="urgency-badge">CHEGANDO</span>}
+                <span className={`dot ${isUrgent ? "urgent" : "blue"}`} />
+                <div>
+                  <b>{item.name}</b>
+                  <small>{item.process || item.supplier || "Sem processo informado"}</small>
+                </div>
+                <span className={`status ${isUrgent ? "urgent-text" : ""}`}>
+                  {item.date || "Data não informada"}
+                </span>
+                {!canManage && isVisitor && (
+                  <div className="material-arrival-indicator">
+                    <Truck size={16} aria-hidden="true" />
+                  </div>
+                )}
+                {canManage && (
+                  <div className="material-actions">
+                    <button
+                      className="action"
+                      disabled={!canManage}
+                      onClick={() => onConfirmReceipt(item)}
+                    >
+                      Confirmar recebimento
+                    </button>
+                    <button
+                      className="action"
+                      disabled={!canManage}
+                      onClick={() => onEdit("materials", item)}
+                    >
+                      Editar
+                    </button>
+                    <button
+                      className="action danger"
+                      disabled={!canManage}
+                      onClick={() => onDelete("materials", item.id)}
+                    >
+                      Excluir
+                    </button>
+                  </div>
+                )}
               </div>
-              <span className="status">{item.date || "Data não informada"}</span>
-              <div className="material-actions">
-                <button
-                  className="action"
-                  disabled={!canManage}
-                  onClick={() => onConfirmReceipt(item)}
-                >
-                  Confirmar recebimento
-                </button>
-                <button
-                  className="action"
-                  disabled={!canManage}
-                  onClick={() => onEdit("materials", item)}
-                >
-                  Editar
-                </button>
-                <button
-                  className="action danger"
-                  disabled={!canManage}
-                  onClick={() => onDelete("materials", item.id)}
-                >
-                  Excluir
-                </button>
-              </div>
-            </div>
-          ))
+            );
+          })
         ) : (
           <div className="empty">Nenhum material pendente de recebimento.</div>
         )}
