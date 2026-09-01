@@ -35,6 +35,8 @@ import {
   LogIn,
   LogOut,
   Package,
+  Pause,
+  Play,
   RefreshCw,
   ShieldCheck,
   Truck,
@@ -123,6 +125,7 @@ export default function Home() {
   const [view, setView] = useState("dashboard");
   const [user, setUser] = useState(null);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [autoPlayPaused, setAutoPlayPaused] = useState(false);
   const [form, setForm] = useState(null);
   const [notice, setNotice] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
@@ -175,7 +178,7 @@ export default function Home() {
     }
   }, [notice]);
   useEffect(() => {
-    if (user) return undefined;
+    if (user || autoPlayPaused) return undefined;
 
     const rotation = window.setInterval(() => {
       setView((currentView) => {
@@ -185,9 +188,9 @@ export default function Home() {
     }, 30000);
 
     return () => window.clearInterval(rotation);
-  }, [user]);
+  }, [user, autoPlayPaused]);
   useEffect(() => {
-    if (user || view !== "dashboard") return undefined;
+    if (user || view !== "dashboard" || autoPlayPaused) return undefined;
 
     const scrollInterval = window.setInterval(() => {
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
@@ -201,7 +204,7 @@ export default function Home() {
     }, 3000);
 
     return () => window.clearInterval(scrollInterval);
-  }, [user, view]);
+  }, [user, view, autoPlayPaused]);
 
   const metrics = useMemo(
     () => ({
@@ -408,6 +411,16 @@ export default function Home() {
             >
               <RefreshCw size={17} className={isRefreshing ? "spin" : ""} aria-hidden="true" />
             </button>
+            {!user && (
+              <button
+                className="icon-button"
+                onClick={() => setAutoPlayPaused((paused) => !paused)}
+                title={autoPlayPaused ? "Retomar rotação automática" : "Pausar rotação automática"}
+                aria-label={autoPlayPaused ? "Retomar rotação automática" : "Pausar rotação automática"}
+              >
+                {autoPlayPaused ? <Play size={17} aria-hidden="true" /> : <Pause size={17} aria-hidden="true" />}
+              </button>
+            )}
             <button
               className="login-button"
               onClick={() => (user ? logout() : setLoginOpen(true))}
@@ -701,7 +714,10 @@ function Dashboard({
                 <span className={`dot ${isUrgent ? "urgent" : "blue"}`} />
                 <div>
                   <b>{item.name}</b>
-                  <small>{item.process || item.supplier || "Sem processo informado"}</small>
+                  <small>
+                    {item.process || "Sem processo informado"} · Qtd: {item.qty ?? "-"} · Fornecedor:{" "}
+                    {item.supplier || "Não informado"}
+                  </small>
                 </div>
                 <span className={`status ${isUrgent ? "urgent-text" : ""}`}>
                   {item.date || "Data não informada"}
