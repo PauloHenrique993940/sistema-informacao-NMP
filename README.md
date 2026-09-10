@@ -2,6 +2,20 @@
 
 Dashboard Next.js para acompanhamento de processos, materiais, entregas e comunicados.
 
+## Sumário
+
+- [Recursos](#recursos)
+- [Capturas de tela](#capturas-de-tela)
+- [Login de demonstração](#login-de-demonstração)
+- [Como executar](#como-executar)
+- [Publicação no Vercel](#publicação-no-vercel)
+- [Estrutura](#estrutura)
+- [Arquitetura](#arquitetura)
+- [Endpoints da API](#endpoints-da-api)
+- [Documentação (Swagger)](#documentação-swagger)
+- [Docker](#docker)
+- [Integração contínua](#integração-contínua)
+
 ## Recursos
 
 - Sidebar fixa com navegação entre módulos
@@ -22,6 +36,16 @@ Dashboard Next.js para acompanhamento de processos, materiais, entregas e comuni
 - Layout responsivo
 - Modal de edição
 - Toasts e confirmações
+
+## Capturas de tela
+
+| Dashboard | Processos |
+| --- | --- |
+| ![Dashboard do painel operacional](docs/images/dashboard.png) | ![Tela de cadastro de processos](docs/images/processos.png) |
+
+| Login administrativo |
+| --- |
+| ![Modal de login com acesso restrito](docs/images/login.png) |
 
 ## Login de demonstração
 
@@ -86,8 +110,6 @@ flowchart LR
 
 ## Endpoints da API
 
-Documentação interativa (Swagger UI) disponível em `/docs` (spec em `/api/docs`).
-
 | Método | Rota | Autenticação | Descrição |
 | --- | --- | --- | --- |
 | POST | `/api/auth/login` | — | Autentica e abre sessão |
@@ -106,6 +128,16 @@ Documentação interativa (Swagger UI) disponível em `/docs` (spec em `/api/doc
 | POST | `/api/infos` | Sessão | Cria informação |
 | PUT | `/api/infos/{id}` | Sessão | Atualiza informação |
 | DELETE | `/api/infos/{id}` | Sessão | Exclui informação |
+
+## Documentação (Swagger)
+
+A API é documentada em OpenAPI 3.0 e navegável pelo navegador:
+
+- **Spec bruta**: [`docs/openapi.json`](docs/openapi.json)
+- **UI interativa (Swagger UI)**: acesse `/docs` com a aplicação em execução (ex.: `http://localhost:3000/docs`)
+- **JSON servido em runtime**: `/api/docs`
+
+Use a UI para testar cada rota diretamente pelo navegador, com exemplos de request/response e códigos de status.
 
 ## Docker
 
