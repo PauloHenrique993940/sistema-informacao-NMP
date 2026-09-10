@@ -49,3 +49,74 @@ Em **Settings > Environment Variables** do projeto Vercel, cadastre `DATABASE_UR
 - `app/` — interface e APIs do Next.js
 - `lib/db.js` — conexão e esquema PostgreSQL
 - `lib/auth.js` — sessões e autenticação
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    subgraph Client["Navegador"]
+        UI["Next.js App Router (React)"]
+    end
+
+    subgraph Server["Servidor Next.js"]
+        API["Route Handlers /app/api/*"]
+        AUTH["lib/auth.js"]
+        VALIDATE["lib/validate.js"]
+        RATE["lib/rateLimit.js"]
+        DB["lib/db.js"]
+    end
+
+    PG[("PostgreSQL serverless\n(Neon / Vercel Postgres)")]
+
+    UI -->|"fetch /api/*"| API
+    API --> AUTH
+    API --> VALIDATE
+    API --> RATE
+    API --> DB
+    DB -->|"@neondatabase/serverless"| PG
+```
+
+- **Frontend e backend no mesmo projeto**: Next.js App Router serve tanto as páginas quanto as rotas de API (`app/api/**/route.js`), simplificando deploy e evitando CORS.
+- **Consulta pública / escrita autenticada**: `GET` não exige sessão (painel de consulta aberto); `POST`/`PUT`/`DELETE` exigem cookie de sessão válido (`lib/auth.js`).
+- **PostgreSQL serverless (Neon/Vercel Postgres)**: escolhido por compatibilidade com deploy serverless na Vercel, sem gerenciar servidor de banco.
+- **Consultas parametrizadas com whitelist de tabelas/campos**: nomes de tabela/coluna nunca vêm de input do usuário, mitigando SQL Injection mesmo usando template literals.
+- **Sessão via token opaco em tabela `sessions`** (não JWT): permite revogação imediata (logout apaga a linha) sem depender de expiração client-side.
+- **Rate limiting em memória** (`lib/rateLimit.js`) para tentativas de login: simples e suficiente para o volume esperado; não substitui um limitador distribuído em múltiplas instâncias.
+- **Documentação de API com OpenAPI/Swagger** (`docs/openapi.json`, servido em `/api/docs` e visualizado em `/docs`) em vez de gerar a spec dinamicamente, mantendo a documentação como fonte única e versionada.
+
+## Endpoints da API
+
+Documentação interativa (Swagger UI) disponível em `/docs` (spec em `/api/docs`).
+
+| Método | Rota | Autenticação | Descrição |
+| --- | --- | --- | --- |
+| POST | `/api/auth/login` | — | Autentica e abre sessão |
+| POST | `/api/auth/logout` | Sessão | Encerra a sessão atual |
+| GET | `/api/auth/me` | Sessão | Retorna o usuário autenticado (ou `null`) |
+| GET | `/api/all` | — | Consolidado de processos, materiais, informações e histórico |
+| GET | `/api/processes` | — | Lista processos |
+| POST | `/api/processes` | Sessão | Cria processo |
+| PUT | `/api/processes/{id}` | Sessão | Atualiza processo |
+| DELETE | `/api/processes/{id}` | Sessão | Exclui processo |
+| GET | `/api/materials` | — | Lista materiais |
+| POST | `/api/materials` | Sessão | Cria material |
+| PUT | `/api/materials/{id}` | Sessão | Atualiza material |
+| DELETE | `/api/materials/{id}` | Sessão | Exclui material |
+| GET | `/api/infos` | — | Lista informações/comunicados |
+| POST | `/api/infos` | Sessão | Cria informação |
+| PUT | `/api/infos/{id}` | Sessão | Atualiza informação |
+| DELETE | `/api/infos/{id}` | Sessão | Exclui informação |
+
+## Docker
+
+```bash
+docker build -t sistema-informacao .
+docker run -p 3000:3000 --env-file .env.local sistema-informacao
+```
+
+O `Dockerfile` usa build multi-stage com a saída `standalone` do Next.js, gerando uma imagem final mínima. Defina `DATABASE_URL` (e opcionalmente `ADMIN_USERNAME`/`ADMIN_PASSWORD`) como variáveis de ambiente do container.
+
+## Integração contínua
+
+O workflow `.github/workflows/ci.yml` executa, a cada push/PR para `main`: instalação de dependências, testes (`npm test`), build da aplicação (`npm run build`) e build da imagem Docker.
+

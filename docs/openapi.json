@@ -1,0 +1,233 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Painel Operacional — API",
+    "description": "API REST do Sistema de Informação de Processos, Materiais e Entregas (AFM/APS). Consultas (GET) são públicas; escrita (POST/PUT/DELETE) exige sessão autenticada via cookie `sessionToken`.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    { "url": "/api", "description": "API relativa ao domínio da aplicação" }
+  ],
+  "tags": [
+    { "name": "auth", "description": "Autenticação e sessão" },
+    { "name": "processes", "description": "Processos" },
+    { "name": "materials", "description": "Materiais" },
+    { "name": "infos", "description": "Informações/comunicados" },
+    { "name": "all", "description": "Consolidado de todos os recursos" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "cookieAuth": { "type": "apiKey", "in": "cookie", "name": "sessionToken" }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": { "error": { "type": "string" } }
+      },
+      "Process": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "title": { "type": "string" },
+          "responsible": { "type": "string" },
+          "startDate": { "type": "string", "format": "date" },
+          "deadline": { "type": "string", "format": "date" },
+          "status": { "type": "string" },
+          "priority": { "type": "string" },
+          "notes": { "type": "string" }
+        },
+        "required": ["id", "name"]
+      },
+      "Material": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "code": { "type": "string" },
+          "name": { "type": "string" },
+          "process": { "type": "string" },
+          "qty": { "type": "integer" },
+          "supplier": { "type": "string" },
+          "date": { "type": "string", "format": "date" },
+          "received": { "type": "boolean" },
+          "receivedDate": { "type": "string", "format": "date" },
+          "notes": { "type": "string" }
+        },
+        "required": ["name"]
+      },
+      "Info": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "title": { "type": "string" },
+          "category": { "type": "string" },
+          "priority": { "type": "string" },
+          "text": { "type": "string" },
+          "date": { "type": "string", "format": "date" }
+        },
+        "required": ["title"]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "username": { "type": "string" },
+          "password": { "type": "string" }
+        },
+        "required": ["username", "password"]
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "object",
+            "properties": {
+              "username": { "type": "string" },
+              "name": { "type": "string" },
+              "role": { "type": "string" }
+            }
+          },
+          "sessionToken": { "type": "string" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Autenticar usuário e abrir sessão",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginRequest" } } }
+        },
+        "responses": {
+          "200": { "description": "Login efetuado", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } } },
+          "400": { "description": "Requisição inválida" },
+          "401": { "description": "Usuário ou senha inválidos" },
+          "429": { "description": "Muitas tentativas — bloqueado temporariamente (rate limit)" }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Encerrar sessão atual",
+        "security": [{ "cookieAuth": [] }],
+        "responses": { "200": { "description": "Sessão encerrada" } }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": ["auth"],
+        "summary": "Obter usuário da sessão atual (ou null)",
+        "security": [{ "cookieAuth": [] }],
+        "responses": { "200": { "description": "Usuário autenticado ou null" } }
+      }
+    },
+    "/all": {
+      "get": {
+        "tags": ["all"],
+        "summary": "Consolidado de processos, materiais, informações e histórico",
+        "responses": { "200": { "description": "Objeto com todos os recursos" } }
+      }
+    },
+    "/processes": {
+      "get": {
+        "tags": ["processes"],
+        "summary": "Listar processos",
+        "responses": { "200": { "description": "Lista de processos", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Process" } } } } } }
+      },
+      "post": {
+        "tags": ["processes"],
+        "summary": "Criar processo",
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Process" } } } },
+        "responses": {
+          "201": { "description": "Processo criado" },
+          "400": { "description": "Dados inválidos" },
+          "401": { "description": "Autenticação necessária" },
+          "409": { "description": "Já existe processo com este número" }
+        }
+      }
+    },
+    "/processes/{id}": {
+      "put": {
+        "tags": ["processes"],
+        "summary": "Atualizar processo",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Process" } } } },
+        "responses": { "200": { "description": "Atualizado" }, "400": { "description": "Dados inválidos" }, "401": { "description": "Autenticação necessária" } }
+      },
+      "delete": {
+        "tags": ["processes"],
+        "summary": "Excluir processo",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "Excluído" }, "401": { "description": "Autenticação necessária" } }
+      }
+    },
+    "/materials": {
+      "get": {
+        "tags": ["materials"],
+        "summary": "Listar materiais",
+        "responses": { "200": { "description": "Lista de materiais", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Material" } } } } } }
+      },
+      "post": {
+        "tags": ["materials"],
+        "summary": "Criar material",
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Material" } } } },
+        "responses": { "201": { "description": "Material criado" }, "400": { "description": "Dados inválidos" }, "401": { "description": "Autenticação necessária" } }
+      }
+    },
+    "/materials/{id}": {
+      "put": {
+        "tags": ["materials"],
+        "summary": "Atualizar material",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Material" } } } },
+        "responses": { "200": { "description": "Atualizado" }, "400": { "description": "Dados inválidos" }, "401": { "description": "Autenticação necessária" } }
+      },
+      "delete": {
+        "tags": ["materials"],
+        "summary": "Excluir material",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "Excluído" }, "401": { "description": "Autenticação necessária" } }
+      }
+    },
+    "/infos": {
+      "get": {
+        "tags": ["infos"],
+        "summary": "Listar informações/comunicados",
+        "responses": { "200": { "description": "Lista de informações", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Info" } } } } } }
+      },
+      "post": {
+        "tags": ["infos"],
+        "summary": "Criar informação",
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Info" } } } },
+        "responses": { "201": { "description": "Informação criada" }, "400": { "description": "Dados inválidos" }, "401": { "description": "Autenticação necessária" } }
+      }
+    },
+    "/infos/{id}": {
+      "put": {
+        "tags": ["infos"],
+        "summary": "Atualizar informação",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Info" } } } },
+        "responses": { "200": { "description": "Atualizado" }, "400": { "description": "Dados inválidos" }, "401": { "description": "Autenticação necessária" } }
+      },
+      "delete": {
+        "tags": ["infos"],
+        "summary": "Excluir informação",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "Excluído" }, "401": { "description": "Autenticação necessária" } }
+      }
+    }
+  }
+}
